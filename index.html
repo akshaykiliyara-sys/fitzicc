@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fitzicc – Student Fitness AI</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --card: #1e1e1e;
+    --border: #2a2a2a;
+    --accent: #00e676;
+    --accent2: #00bcd4;
+    --purple: #a78bfa;
+    --warn: #ff9800;
+    --danger: #f44336;
+    --text: #f0f0f0;
+    --muted: #777;
+    --radius: 12px;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0.85rem 1.5rem;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 200;
+  }
+  .logo { font-size: 1.35rem; font-weight: 800; letter-spacing: -1px; }
+  .logo .fitz { color: var(--accent); }
+  .logo .icc { color: var(--text); }
+  .logo .dot { color: var(--purple); }
+
+  nav { display: flex; gap: 0.2rem; }
+  nav button {
+    background: none; border: none; color: var(--muted);
+    padding: 0.45rem 0.85rem; border-radius: 8px; cursor: pointer;
+    font-size: 0.82rem; font-weight: 500; transition: all 0.15s;
+  }
+  nav button.active, nav button:hover { background: var(--card); color: var(--text); }
+  nav button.active { color: var(--accent); }
+
+  .container { max-width: 920px; margin: 0 auto; padding: 1.5rem; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+
+  /* ── AI CHAT TAB ── */
+  .chat-wrap {
+    display: flex; flex-direction: column;
+    height: calc(100vh - 130px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .chat-header {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 0.75rem;
+    background: var(--card);
+  }
+  .ai-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; flex-shrink: 0;
+  }
+  .ai-info .name { font-weight: 600; font-size: 0.95rem; }
+  .ai-info .status { font-size: 0.75rem; color: var(--accent); }
+
+  .chat-messages {
+    flex: 1; overflow-y: auto; padding: 1.25rem;
+    display: flex; flex-direction: column; gap: 1rem;
+    scroll-behavior: smooth;
+  }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .msg { display: flex; gap: 0.75rem; align-items: flex-start; max-width: 85%; }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+  .msg-avatar {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 0.9rem;
+  }
+  .msg.ai .msg-avatar { background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+  .msg.user .msg-avatar { background: var(--purple); }
+  .msg-bubble {
+    padding: 0.75rem 1rem;
+    border-radius: 14px;
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+  .msg.ai .msg-bubble { background: var(--card); border: 1px solid var(--border); border-top-left-radius: 4px; }
+  .msg.user .msg-bubble { background: var(--accent); color: #000; font-weight: 500; border-top-right-radius: 4px; }
+  .msg-bubble strong { font-weight: 700; }
+  .msg-bubble ul { margin: 0.4rem 0 0 1rem; }
+  .msg-bubble li { margin-bottom: 0.2rem; }
+
+  .typing-indicator { display: flex; gap: 4px; align-items: center; padding: 0.75rem 1rem; }
+  .typing-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--muted);
+    animation: bounce 1.2s infinite ease-in-out;
+  }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,80%,100%{transform:scale(0.7);opacity:0.4} 40%{transform:scale(1);opacity:1} }
+
+  .chat-suggestions {
+    padding: 0.75rem 1.25rem;
+    display: flex; gap: 0.5rem; flex-wrap: wrap;
+    border-top: 1px solid var(--border);
+  }
+  .suggest-chip {
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--muted); font-size: 0.75rem; padding: 0.35rem 0.75rem;
+    border-radius: 99px; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .suggest-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+  .chat-input-row {
+    display: flex; gap: 0.5rem; padding: 1rem 1.25rem;
+    border-top: 1px solid var(--border); background: var(--card);
+  }
+  .chat-input {
+    flex: 1; background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); padding: 0.7rem 1rem; border-radius: 99px;
+    font-size: 0.9rem; outline: none; transition: border 0.15s;
+  }
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-input::placeholder { color: var(--muted); }
+  .send-btn {
+    background: var(--accent); color: #000; border: none;
+    width: 40px; height: 40px; border-radius: 50%;
+    cursor: pointer; font-size: 1.1rem; transition: opacity 0.15s;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .send-btn:hover { opacity: 0.85; }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── SEARCH TAB ── */
+  .search-bar { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+  .search-bar input {
+    flex: 1; background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); padding: 0.75rem 1rem; border-radius: var(--radius);
+    font-size: 1rem; outline: none; transition: border 0.15s;
+  }
+  .search-bar input:focus { border-color: var(--accent); }
+  .search-bar input::placeholder { color: var(--muted); }
+  .btn {
+    background: var(--accent); color: #000; border: none;
+    padding: 0.75rem 1.25rem; border-radius: var(--radius);
+    font-weight: 600; cursor: pointer; font-size: 0.9rem;
+    transition: opacity 0.15s; white-space: nowrap;
+  }
+  .btn:hover { opacity: 0.85; }
+
+  .result-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem; }
+  .food-name { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem; }
+  .food-meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 1rem; }
+  .macros-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 1rem; }
+  .macro-pill { background: var(--surface); border-radius: 8px; padding: 0.6rem; text-align: center; }
+  .macro-pill .val { font-size: 1.1rem; font-weight: 700; }
+  .macro-pill .lbl { font-size: 0.7rem; color: var(--muted); margin-top: 0.1rem; }
+  .macro-pill.cal .val { color: var(--accent); }
+  .macro-pill.pro .val { color: #ff7043; }
+  .macro-pill.carb .val { color: var(--warn); }
+  .macro-pill.fat .val { color: var(--accent2); }
+  .log-btn { width: 100%; }
+
+  /* ── CAMERA ── */
+  .cam-area {
+    background: var(--surface); border: 2px dashed var(--border);
+    border-radius: var(--radius); padding: 2.5rem; text-align: center;
+    margin-bottom: 1rem; cursor: pointer; transition: border-color 0.15s;
+  }
+  .cam-area:hover { border-color: var(--accent2); }
+  .cam-icon { font-size: 3rem; margin-bottom: 0.75rem; }
+  .cam-area p { color: var(--muted); font-size: 0.9rem; }
+  #camInput { display: none; }
+  #preview { width: 100%; border-radius: var(--radius); margin-bottom: 1rem; display: none; max-height: 320px; object-fit: cover; }
+
+  /* ── LOG TAB ── */
+  .day-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 1.5rem; }
+  .summary-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; text-align: center; }
+  .summary-card .big { font-size: 1.6rem; font-weight: 700; }
+  .summary-card .lbl { font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem; }
+  .summary-card.main .big { color: var(--accent); }
+  .progress-bar { background: var(--surface); border-radius: 99px; height: 6px; margin-top: 0.5rem; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.3s; }
+  .log-list { list-style: none; }
+  .log-item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; }
+  .log-item .name { font-weight: 500; }
+  .log-item .cals { color: var(--accent); font-weight: 600; font-size: 0.95rem; }
+  .del-btn { background: none; border: none; color: var(--danger); cursor: pointer; font-size: 1.1rem; padding: 0 0.25rem; opacity: 0.5; }
+  .del-btn:hover { opacity: 1; }
+
+  /* ── EXERCISE ── */
+  .filter-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .filter-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); padding: 0.4rem 0.85rem; border-radius: 99px; font-size: 0.8rem; cursor: pointer; transition: all 0.15s; }
+  .filter-btn.active, .filter-btn:hover { background: var(--accent); color: #000; border-color: var(--accent); }
+  .exercise-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.25rem; margin-bottom: 0.75rem; display: flex; align-items: flex-start; gap: 1rem; }
+  .ex-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0; }
+  .ex-name { font-weight: 600; margin-bottom: 0.2rem; }
+  .ex-detail { font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
+  .ex-sets { margin-left: auto; text-align: right; flex-shrink: 0; }
+  .ex-sets .sets { color: var(--accent); font-weight: 700; }
+  .ex-sets .sets-lbl { font-size: 0.72rem; color: var(--muted); }
+
+  /* ── DIET ── */
+  .diet-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 1rem; }
+  .diet-header { background: var(--surface); padding: 0.85rem 1.25rem; display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--border); }
+  .diet-title { font-weight: 600; }
+  .diet-badge { margin-left: auto; background: rgba(0,230,118,0.1); color: var(--accent); font-size: 0.72rem; font-weight: 600; padding: 0.2rem 0.6rem; border-radius: 99px; }
+  .diet-body { padding: 1rem 1.25rem; }
+  .diet-meals { list-style: none; }
+  .diet-meals li { padding: 0.6rem 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; }
+  .diet-meals li:last-child { border-bottom: none; }
+  .diet-meals .meal-cal { color: var(--muted); font-size: 0.82rem; white-space: nowrap; margin-left: 1rem; }
+
+  /* ── STATUS ── */
+  .status { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 1rem; font-size: 0.9rem; color: var(--muted); min-height: 48px; display: flex; align-items: center; gap: 0.5rem; }
+  .status.loading { color: var(--accent2); }
+  .status.error { color: var(--danger); border-color: var(--danger); }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent2); border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .empty { text-align: center; padding: 2.5rem; color: var(--muted); font-size: 0.9rem; }
+
+  @media(max-width: 640px) {
+    .macros-grid, .day-summary { grid-template-columns: repeat(2, 1fr); }
+    nav button { padding: 0.4rem 0.55rem; font-size: 0.76rem; }
+    .ex-sets { display: none; }
+    .chat-wrap { height: calc(100vh - 120px); }
+    .msg { max-width: 95%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span class="fitz">Fitz</span><span class="icc">icc</span><span class="dot">·</span></div>
+  <nav>
+    <button class="active" onclick="switchTab('ai',this)">🤖 AI Chat</button>
+    <button onclick="switchTab('search',this)">🔍 Search</button>
+    <button onclick="switchTab('camera',this)">📷 Photo</button>
+    <button onclick="switchTab('log',this)">📋 My Log</button>
+    <button onclick="switchTab('exercise',this)">💪 Exercise</button>
+    <button onclick="switchTab('diet',this)">🥗 Diet Plans</button>
+  </nav>
+</header>
+
+<div class="container">
+
+  <!-- ── AI CHAT TAB ── -->
+  <div id="tab-ai" class="tab active">
+    <div class="chat-wrap">
+      <div class="chat-header">
+        <div class="ai-avatar">🤖</div>
+        <div class="ai-info">
+          <div class="name">Fitzicc AI</div>
+          <div class="status">● Online – Your personal fitness coach</div>
+        </div>
+      </div>
+      <div class="chat-messages" id="chatMessages"></div>
+      <div class="chat-suggestions" id="chatSuggestions">
+        <span class="suggest-chip" onclick="sendSuggest(this)">What should I eat post-workout?</span>
+        <span class="suggest-chip" onclick="sendSuggest(this)">Create a 7-day meal plan for me</span>
+        <span class="suggest-chip" onclick="sendSuggest(this)">How many calories do I need to lose weight?</span>
+        <span class="suggest-chip" onclick="sendSuggest(this)">Best hostel-friendly high protein foods?</span>
+        <span class="suggest-chip" onclick="sendSuggest(this)">Give me a beginner gym routine</span>
+      </div>
+      <div class="chat-input-row">
+        <input class="chat-input" id="chatInput" placeholder="Ask Fitzicc anything about fitness, food, workouts…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}">
+        <button class="send-btn" id="sendBtn" onclick="sendChat()">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SEARCH TAB ── -->
+  <div id="tab-search" class="tab">
+    <div class="search-bar">
+      <input type="text" id="foodInput" placeholder="e.g. 2 eggs, 1 cup rice, banana…" onkeydown="if(event.key==='Enter') searchFood()">
+      <button class="btn" onclick="searchFood()">Get Calories</button>
+    </div>
+    <div id="searchStatus" class="status" style="display:none"></div>
+    <div id="searchResult"></div>
+  </div>
+
+  <!-- ── CAMERA TAB ── -->
+  <div id="tab-camera" class="tab">
+    <div class="cam-area" onclick="document.getElementById('camInput').click()">
+      <div class="cam-icon">📸</div>
+      <p>Click to take a photo or upload an image of your food</p>
+      <p style="margin-top:0.4rem;font-size:0.78rem;">Supports JPG, PNG</p>
+    </div>
+    <input type="file" id="camInput" accept="image/*" capture="environment" onchange="handleImage(event)">
+    <img id="preview" alt="Food preview">
+    <div id="camStatus" class="status" style="display:none"></div>
+    <div id="camResult"></div>
+  </div>
+
+  <!-- ── LOG TAB ── -->
+  <div id="tab-log" class="tab">
+    <div class="day-summary">
+      <div class="summary-card main">
+        <div class="big" id="totalCal">0</div>
+        <div class="lbl">Calories</div>
+        <div class="progress-bar"><div class="progress-fill" id="calBar" style="width:0%"></div></div>
+      </div>
+      <div class="summary-card">
+        <div class="big" id="totalPro" style="color:#ff7043">0g</div>
+        <div class="lbl">Protein</div>
+      </div>
+      <div class="summary-card">
+        <div class="big" id="totalCarb" style="color:var(--warn)">0g</div>
+        <div class="lbl">Carbs</div>
+      </div>
+      <div class="summary-card">
+        <div class="big" id="totalFat" style="color:var(--accent2)">0g</div>
+        <div class="lbl">Fat</div>
+      </div>
+    </div>
+    <div id="logList"><div class="empty">No foods logged today. Search for food to add!</div></div>
+  </div>
+
+  <!-- ── EXERCISE TAB ── -->
+  <div id="tab-exercise" class="tab">
+    <div class="filter-row">
+      <button class="filter-btn active" onclick="filterEx('all',this)">All</button>
+      <button class="filter-btn" onclick="filterEx('chest',this)">Chest</button>
+      <button class="filter-btn" onclick="filterEx('back',this)">Back</button>
+      <button class="filter-btn" onclick="filterEx('legs',this)">Legs</button>
+      <button class="filter-btn" onclick="filterEx('arms',this)">Arms</button>
+      <button class="filter-btn" onclick="filterEx('core',this)">Core</button>
+      <button class="filter-btn" onclick="filterEx('hostel',this)">🏠 No Gym</button>
+    </div>
+    <div id="exerciseList"></div>
+  </div>
+
+  <!-- ── DIET TAB ── -->
+  <div id="tab-diet" class="tab">
+    <div id="dietPlans"></div>
+  </div>
+
+</div>
+
+<script>
+const GOAL_CAL = 2000;
+let foodLog = JSON.parse(localStorage.getItem('fitzicc_log') || '[]');
+let chatHistory = [];
+let aiTyping = false;
+
+/* ─── DATA ─── */
+const exercises = [
+  { name:'Bench Press', icon:'🏋️', muscle:'chest', sets:'4×10', detail:'Lie flat, lower bar to chest, press up. Keep elbows at 45°.', gym:true },
+  { name:'Push-ups', icon:'💪', muscle:'chest', sets:'4×15', detail:'Classic push-up. Hands shoulder-width. Works chest, triceps, core.', gym:false },
+  { name:'Incline DB Press', icon:'🏋️', muscle:'chest', sets:'3×12', detail:'Bench at 30-45°. Targets upper chest.', gym:true },
+  { name:'Pull-ups', icon:'🤸', muscle:'back', sets:'4×8', detail:'Overhand grip, pull chin above bar. Builds lats & biceps.', gym:false },
+  { name:'Bent-over Rows', icon:'🏋️', muscle:'back', sets:'4×10', detail:'Hinge at hips, row bar to belly button. Keep back flat.', gym:true },
+  { name:'Doorframe Rows', icon:'🚪', muscle:'back', sets:'3×12', detail:'Grab a doorframe, lean back and row your body. Zero equipment.', gym:false },
+  { name:'Squats', icon:'🦵', muscle:'legs', sets:'4×12', detail:'Bar on traps, descend till thighs parallel. King of all exercises.', gym:true },
+  { name:'Bodyweight Squats', icon:'🦵', muscle:'legs', sets:'5×20', detail:'Feet shoulder-width, squat deep. Great for quads & glutes.', gym:false },
+  { name:'Lunges', icon:'🦵', muscle:'legs', sets:'3×12 each', detail:'Step forward, lower back knee near floor. Do both legs.', gym:false },
+  { name:'Bicep Curls', icon:'💪', muscle:'arms', sets:'3×12', detail:'Dumbbells, curl up slowly, squeeze at top. Slow negative.', gym:true },
+  { name:'Tricep Dips', icon:'🪑', muscle:'arms', sets:'4×15', detail:'Use a chair or bed edge. Dip down, press up. Burns triceps.', gym:false },
+  { name:'Diamond Push-ups', icon:'💎', muscle:'arms', sets:'3×10', detail:'Hands close together forming a diamond. Intense tricep burn.', gym:false },
+  { name:'Plank', icon:'🧘', muscle:'core', sets:'3×60s', detail:'Forearms on floor, body straight. Hold for 60 seconds.', gym:false },
+  { name:'Crunches', icon:'🧘', muscle:'core', sets:'3×25', detail:"Lie down, curl upper back up. Don't pull your neck.", gym:false },
+  { name:'Mountain Climbers', icon:'🏃', muscle:'core', sets:'3×30s', detail:'Plank position, drive knees to chest alternately. Burns core + cardio.', gym:false },
+  { name:'Leg Raises', icon:'🦵', muscle:'core', sets:'3×15', detail:'Lie flat, raise legs to 90°, lower slowly. Hits lower abs.', gym:false },
+];
+
+const dietPlans = [
+  { icon:'🏠', title:'Hostel Budget Plan (~₹100/day)', badge:'No Cooking', meals:[
+    { time:'Breakfast 8am', food:'Banana (2) + Peanut butter packet + Bread (2 slices)', cal:'~420 kcal' },
+    { time:'Lunch 1pm', food:'Canteen dal rice / rajma rice + curd', cal:'~550 kcal' },
+    { time:'Evening 5pm', food:'Boiled eggs (3) from mess or shop', cal:'~210 kcal' },
+    { time:'Dinner 8pm', food:'Roti (3) + sabzi + dahi', cal:'~500 kcal' },
+    { time:'Night snack', food:'Milk 1 glass + bourbons (4)', cal:'~270 kcal' },
+  ]},
+  { icon:'💪', title:'High Protein Muscle Plan', badge:'~2200 kcal', meals:[
+    { time:'Breakfast', food:'Eggs (4 whole) scrambled + oats 1 cup + banana', cal:'~620 kcal' },
+    { time:'Mid-morning', food:'Greek yogurt 200g + mixed nuts 30g', cal:'~280 kcal' },
+    { time:'Lunch', food:'Chicken breast 200g + rice 1.5 cup + salad', cal:'~620 kcal' },
+    { time:'Pre-workout', food:'Banana + peanut butter 2 tbsp', cal:'~260 kcal' },
+    { time:'Dinner', food:'Paneer 150g + 2 roti + dal + veggies', cal:'~560 kcal' },
+  ]},
+  { icon:'🌱', title:'Vegetarian Student Plan', badge:'Veg • Budget', meals:[
+    { time:'Breakfast', food:'Moong dal chilla (3) + chutney + chai', cal:'~380 kcal' },
+    { time:'Lunch', food:'Rajma / chole (1 cup) + rice + roti (2)', cal:'~580 kcal' },
+    { time:'Evening', food:'Roasted chana 50g + fruit', cal:'~220 kcal' },
+    { time:'Dinner', food:'Paneer bhurji + roti (3) + salad', cal:'~550 kcal' },
+    { time:'Night', food:'Milk 300ml + banana', cal:'~230 kcal' },
+  ]},
+  { icon:'🔥', title:'Fat Loss Plan (~1500 kcal)', badge:'Cut • Deficit', meals:[
+    { time:'Breakfast', food:'Egg whites (4) + 1 whole egg + 1 toast + green tea', cal:'~240 kcal' },
+    { time:'Lunch', food:'Grilled chicken / paneer salad + soup', cal:'~380 kcal' },
+    { time:'Snack', food:'Boiled egg (2) + cucumber', cal:'~180 kcal' },
+    { time:'Dinner', food:'Dal (no rice) + 2 roti + bhindi / palak', cal:'~420 kcal' },
+    { time:'Night', food:'Low-fat milk 250ml', cal:'~120 kcal' },
+  ]},
+];
+
+/* ─── TAB SWITCH ─── */
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'log') renderLog();
+  if (name === 'exercise') renderExercises('all');
+  if (name === 'diet') renderDiet();
+}
+
+/* ─── AI CHAT ─── */
+const AI_SYSTEM = `You are Fitzicc AI, a friendly and knowledgeable personal fitness coach for Indian college students. You help with:
+- Nutrition, calorie counting, macros
+- Gym workouts and home/hostel-friendly exercises
+- Budget-friendly diet plans (Indian foods: dal, roti, rice, paneer, eggs, etc.)
+- Weight loss, muscle gain, and general fitness advice
+- Student-specific challenges like hostel food, limited budget, no gym access
+
+Be concise, practical, and encouraging. Use bullet points for lists. Keep responses under 200 words unless a detailed plan is requested. Speak like a knowledgeable friend, not a robot. Occasionally reference Indian foods and student life context.`;
+
+function addMessage(role, text) {
+  const msgs = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const avatar = role === 'ai' ? '🤖' : '👤';
+  const formatted = text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+    .replace(/^[-•] (.+)/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>')
+    .replace(/\n\n/g, '<br><br>')
+    .replace(/\n/g, '<br>');
+  div.innerHTML = `
+    <div class="msg-avatar">${avatar}</div>
+    <div class="msg-bubble">${formatted}</div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function showTyping() {
+  const msgs = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ai'; div.id = 'typingMsg';
+  div.innerHTML = `<div class="msg-avatar">🤖</div><div class="msg-bubble"><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typingMsg');
+  if (t) t.remove();
+}
+
+async function sendChat() {
+  if (aiTyping) return;
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  document.getElementById('sendBtn').disabled = true;
+  document.getElementById('chatSuggestions').style.display = 'none';
+
+  addMessage('user', text);
+  chatHistory.push({ role: 'user', content: text });
+  aiTyping = true;
+  showTyping();
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        system: AI_SYSTEM,
+        messages: chatHistory
+      })
+    });
+    const data = await res.json();
+    const reply = data.content.find(c => c.type === 'text')?.text || 'Sorry, I could not respond. Try again!';
+    removeTyping();
+    addMessage('ai', reply);
+    chatHistory.push({ role: 'assistant', content: reply });
+  } catch(e) {
+    removeTyping();
+    addMessage('ai', '⚠️ Connection error. Please check your internet and try again.');
+  }
+  aiTyping = false;
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function sendSuggest(chip) {
+  document.getElementById('chatInput').value = chip.textContent;
+  sendChat();
+}
+
+/* ─── FOOD SEARCH ─── */
+async function searchFood() {
+  const q = document.getElementById('foodInput').value.trim();
+  if (!q) return;
+  const status = document.getElementById('searchStatus');
+  const result = document.getElementById('searchResult');
+  status.style.display = 'flex'; status.className = 'status loading';
+  status.innerHTML = '<div class="spinner"></div> Searching nutritional data…';
+  result.innerHTML = '';
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6', max_tokens: 1000,
+        messages: [{ role: 'user', content: `Give nutrition info for: "${q}". Reply ONLY with this JSON, no extra text:\n{"name":"food name","serving":"serving size","calories":NUMBER,"protein":NUMBER,"carbs":NUMBER,"fat":NUMBER,"fiber":NUMBER,"sugar":NUMBER,"tip":"one short health tip for students"}` }]
+      })
+    });
+    const data = await res.json();
+    const text = data.content.find(c => c.type === 'text')?.text || '';
+    const json = JSON.parse(text.replace(/```json|```/g,'').trim());
+    status.style.display = 'none';
+    showFoodResult(json, result);
+  } catch(e) {
+    status.className = 'status error';
+    status.innerHTML = '⚠️ Could not fetch data. Check your internet connection.';
+  }
+}
+
+function showFoodResult(d, container) {
+  container.innerHTML = `
+    <div class="result-card">
+      <div class="food-name">${d.name}</div>
+      <div class="food-meta">Serving: ${d.serving}</div>
+      <div class="macros-grid">
+        <div class="macro-pill cal"><div class="val">${d.calories}</div><div class="lbl">Calories</div></div>
+        <div class="macro-pill pro"><div class="val">${d.protein}g</div><div class="lbl">Protein</div></div>
+        <div class="macro-pill carb"><div class="val">${d.carbs}g</div><div class="lbl">Carbs</div></div>
+        <div class="macro-pill fat"><div class="val">${d.fat}g</div><div class="lbl">Fat</div></div>
+      </div>
+      <div style="font-size:0.82rem;color:var(--muted);margin-bottom:1rem">
+        🌾 Fiber: ${d.fiber}g &nbsp;|&nbsp; 🍬 Sugar: ${d.sugar}g
+        ${d.tip ? `<br><br>💡 <em>${d.tip}</em>` : ''}
+      </div>
+      <button class="btn log-btn" onclick='addToLog(${JSON.stringify(d)})'>+ Add to Today's Log</button>
+    </div>`;
+}
+
+/* ─── LOG ─── */
+function addToLog(food) {
+  foodLog.push({ ...food, time: new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) });
+  localStorage.setItem('fitzicc_log', JSON.stringify(foodLog));
+  showToast('Added to log ✓');
+}
+
+function renderLog() {
+  const totalCal = foodLog.reduce((s,f)=>s+(f.calories||0),0);
+  const totalPro = foodLog.reduce((s,f)=>s+(f.protein||0),0);
+  const totalCarb = foodLog.reduce((s,f)=>s+(f.carbs||0),0);
+  const totalFat = foodLog.reduce((s,f)=>s+(f.fat||0),0);
+  document.getElementById('totalCal').textContent = Math.round(totalCal);
+  document.getElementById('totalPro').textContent = Math.round(totalPro)+'g';
+  document.getElementById('totalCarb').textContent = Math.round(totalCarb)+'g';
+  document.getElementById('totalFat').textContent = Math.round(totalFat)+'g';
+  document.getElementById('calBar').style.width = Math.min(100,(totalCal/GOAL_CAL)*100)+'%';
+  const list = document.getElementById('logList');
+  if (!foodLog.length) { list.innerHTML = '<div class="empty">No foods logged today. Search for food to add!</div>'; return; }
+  list.innerHTML = '<ul class="log-list">'+foodLog.map((f,i)=>`
+    <li class="log-item">
+      <div><div class="name">${f.name}</div><div style="font-size:0.75rem;color:var(--muted)">${f.time} · P:${f.protein}g C:${f.carbs}g F:${f.fat}g</div></div>
+      <div style="display:flex;align-items:center;gap:0.75rem"><span class="cals">${f.calories} kcal</span><button class="del-btn" onclick="removeLog(${i})">✕</button></div>
+    </li>`).join('')+'</ul>';
+}
+
+function removeLog(i) {
+  foodLog.splice(i,1);
+  localStorage.setItem('fitzicc_log', JSON.stringify(foodLog));
+  renderLog();
+}
+
+/* ─── EXERCISE ─── */
+function renderExercises(filter) {
+  const list = document.getElementById('exerciseList');
+  const filtered = filter==='all' ? exercises : filter==='hostel' ? exercises.filter(e=>!e.gym) : exercises.filter(e=>e.muscle===filter);
+  list.innerHTML = filtered.map(e=>`
+    <div class="exercise-card">
+      <div class="ex-icon">${e.icon}</div>
+      <div style="flex:1">
+        <div class="ex-name">${e.name} ${!e.gym?'<span style="font-size:0.7rem;color:var(--accent2);background:rgba(0,188,212,0.1);padding:2px 7px;border-radius:99px">No gym</span>':''}</div>
+        <div class="ex-detail">${e.detail}</div>
+      </div>
+      <div class="ex-sets"><div class="sets">${e.sets}</div><div class="sets-lbl">sets×reps</div></div>
+    </div>`).join('');
+}
+
+function filterEx(type, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderExercises(type);
+}
+
+/* ─── DIET ─── */
+function renderDiet() {
+  document.getElementById('dietPlans').innerHTML = dietPlans.map(d=>`
+    <div class="diet-card">
+      <div class="diet-header">
+        <span style="font-size:1.4rem">${d.icon}</span>
+        <span class="diet-title">${d.title}</span>
+        <span class="diet-badge">${d.badge}</span>
+      </div>
+      <div class="diet-body">
+        <ul class="diet-meals">
+          ${d.meals.map(m=>`<li><div><strong style="font-size:0.8rem;color:var(--muted)">${m.time}</strong><br>${m.food}</div><span class="meal-cal">${m.cal}</span></li>`).join('')}
+        </ul>
+      </div>
+    </div>`).join('');
+}
+
+/* ─── CAMERA ─── */
+async function handleImage(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const preview = document.getElementById('preview');
+  const status = document.getElementById('camStatus');
+  const result = document.getElementById('camResult');
+  preview.src = URL.createObjectURL(file); preview.style.display = 'block';
+  status.style.display = 'flex'; status.className = 'status loading';
+  status.innerHTML = '<div class="spinner"></div> Analyzing food in photo…';
+  result.innerHTML = '';
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const b64 = reader.result.split(',')[1];
+    const mediaType = file.type || 'image/jpeg';
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({
+          model:'claude-sonnet-4-6', max_tokens:1000,
+          messages:[{role:'user',content:[
+            {type:'image',source:{type:'base64',media_type:mediaType,data:b64}},
+            {type:'text',text:'Identify the food in this image and give nutrition info. Reply ONLY with this JSON:\n{"name":"food name","serving":"estimated serving","calories":NUMBER,"protein":NUMBER,"carbs":NUMBER,"fat":NUMBER,"fiber":NUMBER,"sugar":NUMBER,"tip":"one short health tip for students"}'}
+          ]}]
+        })
+      });
+      const data = await res.json();
+      const text = data.content.find(c=>c.type==='text')?.text||'';
+      const json = JSON.parse(text.replace(/```json|```/g,'').trim());
+      status.style.display = 'none';
+      showFoodResult(json, result);
+    } catch(err) {
+      status.className='status error'; status.innerHTML='⚠️ Could not analyze image. Try again.';
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ─── TOAST ─── */
+function showToast(msg) {
+  const t = document.createElement('div'); t.textContent = msg;
+  Object.assign(t.style,{position:'fixed',bottom:'1.5rem',left:'50%',transform:'translateX(-50%)',background:'var(--accent)',color:'#000',padding:'0.6rem 1.25rem',borderRadius:'99px',fontWeight:'600',fontSize:'0.875rem',zIndex:'999',transition:'opacity 0.3s'});
+  document.body.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.remove(),300)},2000);
+}
+
+/* ─── INIT ─── */
+addMessage('ai', `Hey! 👋 I'm **Fitzicc AI**, your personal fitness and nutrition coach.\n\nI can help you with:\n- 🍱 Calorie counts and meal plans\n- 💪 Gym and hostel workout routines\n- 🎯 Weight loss or muscle gain goals\n- 🏠 Budget-friendly Indian student diet tips\n\nWhat's on your mind today?`);
+renderExercises('all');
+renderDiet();
+</script>
+</body>
+</html>
